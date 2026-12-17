@@ -1,0 +1,145 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Andaaz Se - turns Nani's spoken recipe into one a first-timer can follow.
+  Checkpoint 1: storage (S3), state (DynamoDB), API (API Gateway + Lambda).
+
+# ---------------------------------------------------------------------------
+# Parameters: values we can change at deploy time without editing this file.
+# ---------------------------------------------------------------------------
+Parameters:
+  FrontendOrigin:
+    Type: String
+    Default: "*"
+    Description: >
+      Which website may call our API and upload to our bucket (CORS).
+      "*" while developing; set to the Amplify URL for the final deploy.
+
+# ---------------------------------------------------------------------------
+# Globals: settings every Lambda function below inherits.
+# ---------------------------------------------------------------------------
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]      # Graviton: ~20% cheaper per GB-second than x86
+    Timeout: 10                 # seconds; these two functions finish in < 1 s
+    MemorySize: 256             # MB; Lambda CPU scales with memory
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref RecipesTable
+        BUCKET_NAME: !Ref MediaBucket
+        MAX_UPLOAD_MB: "200"
+
+Resources:
+  # -------------------------------------------------------------------------
+  # S3 bucket: holds Nani's videos (uploads/) and, later, transcripts.
+  # No BucketName given -> CloudFormation generates a globally unique one.
+  # -------------------------------------------------------------------------
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:     # nobody can make this bucket public
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:                   # encrypted at rest
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:             # privacy + cost: family videos auto-delete
+        Rules:
+          - Id: ExpireAfter7Days
+            Status: Enabled
+            ExpirationInDays: 7
+      CorsConfiguration:                  # lets the browser upload/play directly
+        CorsRules:
+          - AllowedMethods: [POST, GET]
+            AllowedOrigins: [!Ref FrontendOrigin]
+            AllowedHeaders: ["*"]
+            MaxAge: 3000
+
+  # -------------------------------------------------------------------------
+  # DynamoDB table: one item per recipe, looked up only by recipeId.
+  # -------------------------------------------------------------------------
+  RecipesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST        # on-demand: no capacity planning, ~0 when idle
+      AttributeDefinitions:
+        - AttributeName: recipeId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: recipeId
+          KeyType: HASH                   # partition key
+
+  # -------------------------------------------------------------------------
+  # HTTP API: the public HTTPS front door for the frontend.
+  # -------------------------------------------------------------------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref FrontendOrigin]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+      DefaultRouteSettings:               # protects us from abuse / surprise bills
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  # -------------------------------------------------------------------------
+  # POST /recipes -> create a recipe record + a presigned upload form.
+  # -------------------------------------------------------------------------
+  CreateUploadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/create_upload/
+      Handler: app.handler
+      Policies:                           # least privilege: only what it needs
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub "${MediaBucket.Arn}/uploads/*"
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt RecipesTable.Arn
+      Events:
+        CreateRecipe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /recipes
+            Method: POST
+
+  # -------------------------------------------------------------------------
+  # GET /recipes/{recipeId} -> status (+ recipe and a playback URL).
+  # -------------------------------------------------------------------------
+  GetRecipeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/get_recipe/
+      Handler: app.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt RecipesTable.Arn
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub "${MediaBucket.Arn}/uploads/*"
+      Events:
+        GetRecipe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /recipes/{recipeId}
+            Method: GET
+
+Outputs:
+  ApiUrl:
+    Description: Base URL the frontend calls
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
+  BucketName:
+    Value: !Ref MediaBucket
+  TableName:
+    Value: !Ref RecipesTable
