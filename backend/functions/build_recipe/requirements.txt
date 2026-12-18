@@ -1,0 +1,2 @@
+# Strands Agents SDK; the [anthropic] extra is only for the backup provider.
+strands-agents[anthropic]==1.70.0

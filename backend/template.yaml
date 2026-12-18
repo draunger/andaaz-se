@@ -14,6 +14,19 @@ Parameters:
     Description: >
       Which website may call our API and upload to our bucket (CORS).
       "*" while developing; set to the Amplify URL for the final deploy.
+  # Checkpoint 3: the AI model "switch". Changing it = redeploy, no code change.
+  ModelProvider:
+    Type: String
+    Default: bedrock
+    AllowedValues: [bedrock, anthropic]
+  ModelId:
+    Type: String
+    Default: au.anthropic.claude-haiku-5-5   # Australia inference profile: data stays in AU
+  AnthropicApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true                             # hidden in the console and CLI output
+    Description: Only for the backup provider (ModelProvider=anthropic).
 
 # ---------------------------------------------------------------------------
 # Globals: settings every Lambda function below inherits.
@@ -52,6 +65,9 @@ Resources:
           - Id: ExpireAfter7Days
             Status: Enabled
             ExpirationInDays: 7
+      NotificationConfiguration:          # checkpoint 2: announce every new file
+        EventBridgeConfiguration:         # on the EventBridge "loudspeaker"
+          EventBridgeEnabled: true
       CorsConfiguration:                  # lets the browser upload/play directly
         CorsRules:
           - AllowedMethods: [POST, GET]
@@ -134,6 +150,94 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /recipes/{recipeId}
             Method: GET
+
+  # -------------------------------------------------------------------------
+  # Checkpoint 2: a new video in uploads/ -> start an Amazon Transcribe job.
+  # Flow: S3 "Object Created" -> EventBridge rule -> this Lambda -> Transcribe
+  # -------------------------------------------------------------------------
+  StartTranscriptionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/start_transcription/
+      Handler: app.handler
+      Environment:
+        Variables:
+          TRANSCRIBE_LANGUAGE: hi-IN      # Hindi model; handles Hinglish speech
+      Policies:
+        - Statement:
+            # Start the job. Transcribe then reads the video and writes the
+            # transcript using THIS role's permissions (the two S3 rules below).
+            - Effect: Allow
+              Action: transcribe:StartTranscriptionJob
+              Resource: "*"
+            - Effect: Allow
+              Action: s3:GetObject                       # read Nani's video
+              Resource: !Sub "${MediaBucket.Arn}/uploads/*"
+            - Effect: Allow
+              Action: s3:PutObject                       # save the transcript
+              Resource: !Sub "${MediaBucket.Arn}/transcripts/*"
+            - Effect: Allow
+              Action: dynamodb:UpdateItem                # status -> TRANSCRIBING
+              Resource: !GetAtt RecipesTable.Arn
+      Events:
+        VideoUploaded:
+          Type: EventBridgeRule           # the "loudspeaker" rule
+          Properties:
+            Pattern:
+              source: [aws.s3]
+              detail-type: [Object Created]
+              detail:
+                bucket:
+                  name: [!Ref MediaBucket]        # only OUR bucket
+                object:
+                  key: [{ prefix: uploads/ }]     # only videos, not transcripts
+
+  # -------------------------------------------------------------------------
+  # Checkpoint 3: transcript ready -> Strands agent + Claude -> recipe.
+  # Flow: Transcribe "job state change" -> EventBridge rule -> this Lambda
+  # -------------------------------------------------------------------------
+  BuildRecipeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/build_recipe/
+      Handler: app.handler
+      Timeout: 180                  # the agent loop takes ~20-60 s; leave headroom
+      MemorySize: 1024              # more memory = more CPU = faster cold start
+      Environment:
+        Variables:
+          MODEL_PROVIDER: !Ref ModelProvider
+          MODEL_ID: !Ref ModelId
+          ANTHROPIC_API_KEY: !Ref AnthropicApiKey
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject                       # read the transcript
+              Resource: !Sub "${MediaBucket.Arn}/transcripts/*"
+            - Effect: Allow
+              Action: dynamodb:UpdateItem                # THINKING -> DONE / FAILED
+              Resource: !GetAtt RecipesTable.Arn
+            - Effect: Allow
+              Action: transcribe:GetTranscriptionJob     # read why a job FAILED
+              Resource: "*"
+            - Effect: Allow                              # call Claude on Bedrock.
+              Action:                                    # Strands streams, so it
+                - bedrock:InvokeModel                    # needs the streaming one too
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - "arn:aws:bedrock:*::foundation-model/*"                       # the model
+                - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*" # the AU route
+      Events:
+        TranscriptionFinished:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source: [aws.transcribe]
+              detail-type: [Transcribe Job State Change]
+              detail:
+                TranscriptionJobStatus: [COMPLETED, FAILED]
+                TranscriptionJobName: [{ prefix: r_ }]   # only OUR jobs
+            RetryPolicy:
+              MaximumRetryAttempts: 2
 
 Outputs:
   ApiUrl:
