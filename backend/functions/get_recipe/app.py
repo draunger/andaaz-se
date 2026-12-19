@@ -61,7 +61,7 @@ def handler(event, context):
         "status": item["status"],
         "contentType": item.get("contentType"),   # audio/* or video/*: picks the player
     }
-    for field in ("recipe", "error", "transcript"):   # present only once they exist
+    for field in ("recipe", "error", "transcript", "durationSec"):   # present once they exist
         if field in item:
             result[field] = item[field]
 
