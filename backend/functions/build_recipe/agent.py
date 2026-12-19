@@ -13,7 +13,7 @@ How a Strands agent works (the "agent loop"):
 The model is chosen by environment variables, so switching from Claude on
 Amazon Bedrock to the backup provider is a config change, not a code change:
   MODEL_PROVIDER = bedrock | anthropic
-  MODEL_ID       = e.g. au.anthropic.claude-haiku-5-5
+  MODEL_ID       = e.g. deepseek.v3.2 (DeepSeek V3.2 on Amazon Bedrock)
 """
 import os
 
@@ -34,8 +34,11 @@ probably "भूनो" = roast). Use common sense about cooking to recover the 
 Rules:
 1. Never invent precision. Each ingredient and step gets a certainty:
    - "clear": Nani said a plain amount or action ("दो कप पानी" = 2 cups water).
+     If she gave NO amount (e.g. "इलायची भी डाल देना"), it is NOT clear: use
+     "estimated" with amount "to taste" and suggest a starting amount in the note.
    - "estimated": you converted a desi measure (katori, chammach, thoda sa...).
-     ALWAYS call lookup_desi_measure for these instead of guessing.
+     ALWAYS call lookup_desi_measure for these (including "thoda sa") instead of
+     guessing, and put its estimate in the amount.
    - "watch": Nani SHOWED it ("इतनी चीनी" = this much sugar). Call
      find_gesture_moments once, give these items certainty "watch", the timestamp,
      and a watch_hint saying what to look at in the video.
@@ -55,7 +58,7 @@ Rules:
 def build_model():
     """Pick the AI model from environment variables (the 'switch')."""
     provider = os.environ.get("MODEL_PROVIDER", "bedrock")
-    model_id = os.environ.get("MODEL_ID", "au.anthropic.claude-haiku-5-5")
+    model_id = os.environ.get("MODEL_ID", "deepseek.v3.2")
 
     if provider == "bedrock":
         from strands.models.bedrock import BedrockModel

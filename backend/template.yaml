@@ -21,7 +21,7 @@ Parameters:
     AllowedValues: [bedrock, anthropic]
   ModelId:
     Type: String
-    Default: au.anthropic.claude-haiku-5-5   # Australia inference profile: data stays in AU
+    Default: deepseek.v3.2   # DeepSeek V3.2 on Amazon Bedrock (Claude not enabled on this account)
   AnthropicApiKey:
     Type: String
     Default: ""
@@ -201,7 +201,7 @@ Resources:
     Properties:
       CodeUri: functions/build_recipe/
       Handler: app.handler
-      Timeout: 180                  # the agent loop takes ~20-60 s; leave headroom
+      Timeout: 300                  # agent loop took ~80 s for a 15 s clip; headroom for long videos
       MemorySize: 1024              # more memory = more CPU = faster cold start
       Environment:
         Variables:
