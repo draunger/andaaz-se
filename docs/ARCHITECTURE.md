@@ -38,7 +38,7 @@ flowchart LR
     TR -->|4. Job State Change| EB[EventBridge]
     EB --> L3[Lambda<br/>build-recipe<br/>Strands Agent]
     L3 -->|read transcript| S3T
-    L3 -->|5. Converse API| BR[Amazon Bedrock<br/>Claude]
+    L3 -->|5. Converse API| BR[Amazon Bedrock<br/>DeepSeek V3.2]
     L3 -->|write recipe, status=DONE| DDB
     U -->|6. poll GET /recipes/id| APIGW
     APIGW --> L4[Lambda<br/>get-recipe] --> DDB
@@ -52,7 +52,7 @@ flowchart LR
 3. The **browser uploads the file straight to S3** using that URL. The file never passes through our Lambda.
 4. **S3 fires an `ObjectCreated` event**, which invokes Lambda `start-transcription`. It calls `StartTranscriptionJob` (language `hi-IN`, with a custom vocabulary of kitchen words) and sets `status: TRANSCRIBING`.
 5. Transcribe works **asynchronously**, writes the transcript JSON (words, timestamps, confidence) to S3, and emits a **"Transcribe Job State Change"** event to **EventBridge**.
-6. An EventBridge rule invokes Lambda `build-recipe`. It runs the **Strands agent**, which calls **Claude on Bedrock** and uses our tools to produce a structured recipe. The Lambda saves it to DynamoDB and sets `status: DONE`.
+6. An EventBridge rule invokes Lambda `build-recipe`. It runs the **Strands agent**, which calls **DeepSeek V3.2 on Amazon Bedrock** and uses our tools to produce a structured recipe. The Lambda saves it to DynamoDB and sets `status: DONE`.
 7. The frontend **polls** `GET /recipes/{id}` every 3 seconds, then renders the recipe card. Each step has a **▶ Hear Nani say it** button that seeks the `<video>` to `step.startTime`.
 
 ---
@@ -68,7 +68,7 @@ flowchart LR
 | File storage | **Amazon S3** | Built for large binary files, highly durable, can trigger events, and supports presigned URLs. | Storing videos in a database (wrong tool, expensive). |
 | Speech to text | **Amazon Transcribe** | Supports **Hindi (hi-IN)** and **Indian English (en-IN)**, word-level **timestamps and confidence**, **custom vocabulary**, async batch jobs. | OpenAI Whisper on our own GPU: more work to run and pay for, and not AWS. |
 | Agent framework | **Strands Agents (open source, by AWS)** | Model-driven agent loop with Python tools and structured output, and runs well on Bedrock. Little boilerplate. | LangChain: heavier, more abstraction. A raw Bedrock call: no tool use. |
-| LLM | **Claude on Amazon Bedrock** | Strong at Hinglish, reasoning and strict JSON. Bedrock means no GPUs to manage, IAM-based auth, and **prompts are not used to train models**. | Self-hosting an open model on SageMaker: costly and slow to set up. |
+| LLM | **DeepSeek V3.2 on Amazon Bedrock** | Handles Hindi/Hinglish, follows tool calls and the strict recipe schema reliably (tested against Amazon Nova, which was much slower on our agent loop). Bedrock means no GPUs to manage, IAM-based auth, and **prompts are not used to train models**. The model is a deploy-time setting (`ModelId`), so switching models needs no code change. Claude was the first choice but is not enabled on this account. | Self-hosting an open model on SageMaker: costly and slow to set up. |
 | Database | **Amazon DynamoDB (on-demand)** | Serverless. We only ever look up by `recipeId`, so a key-value store fits. No connection pool problems from Lambda. | RDS Postgres: relational features we don't need, plus connection limits with Lambda. |
 | Events | **S3 Event Notifications + EventBridge** | Loosely coupled steps, so no service waits on another. Transcribe publishes job-state events natively. | Polling Transcribe in a loop: wastes Lambda time and money. |
 | Infra as code | **AWS SAM** | The whole backend is one `template.yaml`, so it's reproducible and reviewable. SAM CLI is in the hackathon's open-source list. | Clicking in the console isn't reproducible. CDK is fine but has more concepts. |
@@ -139,7 +139,7 @@ flowchart LR
 | `get_transcript_window(start, end)` | Returns the exact words with timestamps between two times | Keeps the context small and gives the model exact timestamps instead of guesses |
 | `lookup_desi_measure(phrase)` | A fixed table: "thoda sa" → 1–2 tsp/tbsp by ingredient, "ek katori" → ~150 ml, "ek mutthi" → ~30 g | **Consistent, explainable answers** for amounts instead of the model making them up each time |
 | `flag_gesture(time, reason)` | Marks a moment where the amount was shown by hand ("itna", "aise") | Produces the 🔴 "Watch Nani" steps |
-| `describe_frame(time)` *(stretch goal)* | Takes a video frame at that time and asks a Claude model that reads images to estimate the amount | Turns the "mic can't see gestures" problem into a feature |
+| `describe_frame(time)` *(future work, not built)* | Takes a video frame at that time and asks a Claude model that reads images to estimate the amount | Turns the "mic can't see gestures" problem into a feature |
 
 **Why use an agent and not a single prompt?** An honest answer: a single prompt gets you about 70% of the way. The agent adds **fixed amount lookups** (the same phrase always maps to the same range), **exact timestamp lookup**, and **multimodal gesture checks**, and each tool call is visible in logs, so the output can be checked.
 
@@ -236,7 +236,7 @@ flowchart LR
 | Service | Approximate cost |
 |---|---|
 | Transcribe | ~US$0.024 per audio minute → a 5-minute clip is about ₹10 |
-| Bedrock (Claude) | A few thousand tokens per recipe → around ₹1–5 depending on the model |
+| Bedrock (DeepSeek V3.2) | A few thousand tokens per recipe → around ₹1–5 depending on the model |
 | Lambda, API Gateway, DynamoDB, S3, Amplify | Within free tier at hackathon scale |
 
 **The point to make in interviews:** cost **scales with use, not with time**. With no users, the bill is about zero. *(Check the current prices on the AWS pricing pages before quoting numbers.)*
@@ -262,7 +262,7 @@ flowchart LR
 ## 13. Interview and judge questions, with answers
 
 **Q1. Walk me through your architecture.**
-A React app on Amplify uploads the video directly to S3 with a presigned URL. An S3 event triggers a Lambda that starts an async Transcribe job. When it finishes, EventBridge triggers a second Lambda that runs a Strands agent on Bedrock Claude to build a structured recipe, which is saved in DynamoDB. The frontend polls an API Gateway endpoint until the status is DONE.
+A React app on Amplify uploads the video directly to S3 with a presigned URL. An S3 event triggers a Lambda that starts an async Transcribe job. When it finishes, EventBridge triggers a second Lambda that runs a Strands agent on Amazon Bedrock (DeepSeek V3.2) to build a structured recipe, which is saved in DynamoDB. The frontend polls an API Gateway endpoint until the status is DONE.
 
 **Q2. Why not do everything in one API call?**
 API Gateway times out at about 30 seconds, and transcription plus agent work can take more than a minute. So it must be asynchronous. The event-driven steps also give us retries and isolation per step.
@@ -283,7 +283,7 @@ The model decides which tools to call: it fetches exact transcript windows, look
 (1) Fixed tools for amounts and timestamps. (2) Pydantic structured output. (3) We keep the original `said` text next to every step. (4) We mark certainty and never present an estimate as exact. (5) Every step links to the source moment in the video, so the user can check it.
 
 **Q8. How did you handle Hinglish?**
-Transcribe `hi-IN` plus a custom vocabulary for kitchen terms. We compared it with multi-language identification on real clips. Claude handles code-mixed text well, so the agent works directly on the Hinglish transcript.
+Transcribe `hi-IN` (it returns Devanagari, with word timestamps and confidence). Low-confidence words are marked `(?)` and the agent can re-check them with a tool, so mis-heard words like भनो → भूनो are recovered from cooking context. A custom vocabulary for kitchen terms is planned future work.
 
 **Q9. How does it scale? Where would it break first?**
 The serverless parts scale automatically. It would break first at the Transcribe concurrent-job and Bedrock token quotas. The fix: SQS buffering, quota increases, cross-region inference, and caching by file hash.
@@ -304,7 +304,7 @@ It runs the agent loop (model → tool → model), handles tool definitions from
 The traffic is bursty and low. EC2 means paying 24/7, patching the OS and setting up scaling. Lambda has zero idle cost and scales on its own. The trade-offs are cold starts, the 15-minute limit and being tied to AWS, and none of those matter for this workload.
 
 **Q15. What was the hardest technical problem?**
-Amounts shown with a gesture: the transcript only says "itna". We detect those moments and mark them, link to the exact timestamp, and (stretch goal) send the video frame to a Claude model that reads images to estimate the amount.
+Amounts shown with a gesture: the transcript only says "itna". We detect those moments and mark them, link to the exact timestamp, and (future work) send the video frame to a vision model that reads images to estimate the amount.
 
 **Q16. What would you do differently with more time?**
 SQS buffering, Cognito accounts, an evaluation set of 20 recorded recipes to measure the accuracy of amounts and steps, and support for more regional languages.
