@@ -56,11 +56,14 @@ def handler(event, context):
     if item is None:
         return _response(404, {"error": "Recipe not found"})
 
-    result = {"recipeId": recipe_id, "status": item["status"]}
-    if "recipe" in item:
-        result["recipe"] = item["recipe"]
-    if "error" in item:
-        result["error"] = item["error"]
+    result = {
+        "recipeId": recipe_id,
+        "status": item["status"],
+        "contentType": item.get("contentType"),   # audio/* or video/*: picks the player
+    }
+    for field in ("recipe", "error", "transcript"):   # present only once they exist
+        if field in item:
+            result[field] = item[field]
 
     # Once the video is in S3, give the browser a short-lived link to play it
     # (the bucket is private, so a normal URL would be refused).

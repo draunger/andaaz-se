@@ -1,0 +1,143 @@
+/* Warm "Nani's kitchen" palette. Mobile-first: people cook with a phone. */
+:root {
+  --cream: #fdf6ec;
+  --card: #ffffff;
+  --ink: #2b2118;
+  --muted: #7a6a5a;
+  --turmeric: #e8a317;
+  --terracotta: #c4572a;
+  --leaf: #3f7d4e;
+  --line: #f0e2cf;
+  --clear-bg: #eef7f0;
+  --est-bg: #fff7e0;
+  --watch-bg: #fdecea;
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  color: var(--ink);
+  background: var(--cream);
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; }
+
+.page { max-width: 980px; margin: 0 auto; padding: 16px; }
+
+.brand { display: flex; gap: 12px; align-items: center; cursor: pointer; margin: 8px 0 20px; }
+.brand .logo { font-size: 40px; }
+.brand h1 { margin: 0; font-size: 28px; color: var(--terracotta); letter-spacing: -0.5px; }
+.brand p { margin: 0; color: var(--muted); font-size: 14px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(120, 80, 30, 0.06);
+}
+.center { text-align: center; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.lead { font-size: 17px; }
+.error { color: var(--terracotta); font-weight: 600; }
+.grow { flex: 1; min-width: 0; }
+
+button {
+  background: var(--terracotta); color: white; border: 0; border-radius: 10px;
+  padding: 10px 16px; cursor: pointer; font-weight: 600;
+}
+button.secondary { background: transparent; color: var(--terracotta); border: 1.5px solid var(--terracotta); }
+button:hover { filter: brightness(1.05); }
+
+/* ---------- Upload ---------- */
+.upload h2 { margin-top: 0; font-size: 24px; }
+.dropzone {
+  border: 2.5px dashed var(--turmeric); border-radius: 16px; padding: 40px 16px;
+  text-align: center; cursor: pointer; background: #fffbf3; transition: 0.15s;
+}
+.dropzone.dragging { background: var(--est-bg); transform: scale(1.01); }
+.dropzone.busy { cursor: progress; }
+.dropzone .big { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+.bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 12px auto 0; max-width: 360px; }
+.bar div { height: 100%; background: var(--turmeric); transition: width 0.2s; }
+
+.how { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 24px 0; }
+.how li { background: var(--cream); border-radius: 12px; padding: 14px; font-size: 14px; }
+.how b { display: block; font-size: 16px; margin-bottom: 4px; }
+
+/* ---------- Progress ---------- */
+.progress h2 { margin-top: 0; }
+.stages { list-style: none; padding: 0; margin: 20px 0; }
+.stages li { display: flex; align-items: center; gap: 12px; padding: 10px 0; color: var(--muted); }
+.stages li.active { color: var(--ink); font-weight: 700; }
+.stages li.done { color: var(--leaf); }
+.dot {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line);
+  display: grid; place-items: center; flex-shrink: 0; font-weight: 700;
+}
+.stages li.done .dot { background: var(--leaf); border-color: var(--leaf); color: white; }
+.stages li.active .dot { border-color: var(--turmeric); }
+.spinner {
+  width: 14px; height: 14px; border: 2.5px solid var(--turmeric); border-top-color: transparent;
+  border-radius: 50%; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Recipe ---------- */
+.recipe { display: grid; gap: 16px; }
+@media (min-width: 860px) {
+  .recipe { grid-template-columns: 360px 1fr; align-items: start; }
+  .media { position: sticky; top: 16px; }   /* video stays visible while you scroll steps */
+}
+.media video, .media audio { width: 100%; border-radius: 12px; background: #000; }
+.media audio { background: transparent; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+
+.title { margin: 0; font-size: 26px; }
+.title .local { color: var(--muted); font-weight: 500; }
+h3 { margin: 24px 0 8px; color: var(--terracotta); }
+
+.ingredients, .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ingredients li, .steps li {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px;
+}
+li.clear { background: var(--clear-bg); }
+li.estimated { background: var(--est-bg); }
+li.watch { background: var(--watch-bg); }
+.badge { font-size: 18px; }
+.nani { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.cue { font-size: 14px; margin-top: 4px; }
+.watch-hint { font-size: 14px; margin-top: 4px; color: var(--terracotta); font-weight: 600; }
+.steps input { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--leaf); }
+.steps li.ticked { opacity: 0.5; }
+.steps li.ticked .grow > div:first-child { text-decoration: line-through; }
+
+.chip {
+  background: var(--ink); color: white; border-radius: 99px; padding: 4px 10px;
+  font-size: 12px; white-space: nowrap; flex-shrink: 0;
+}
+
+.tips { list-style: none; padding: 0; }
+.tips li { padding: 4px 0; }
+.questions { background: var(--cream); border-radius: 12px; padding: 4px 16px 12px; margin-top: 20px; }
+.questions ul { list-style: none; padding: 0; margin: 0; }
+.questions li { padding: 4px 0; }
+
+.transcript { margin-top: 20px; }
+.transcript summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.transcript pre { white-space: pre-wrap; background: var(--cream); padding: 12px; border-radius: 10px; font-size: 14px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+
+footer { text-align: center; color: var(--muted); font-size: 12px; margin: 32px 0 16px; }
+
+/* Print: just the recipe, for the fridge door. */
+@media print {
+  .brand, .media, .actions, footer, .chip, .steps input, .transcript { display: none !important; }
+  .recipe { display: block; }
+  .card { border: 0; box-shadow: none; padding: 0; }
+}
+
+/* Long titles / Devanagari never push the page wider than the phone. */
+.title, .grow { overflow-wrap: anywhere; }
+.recipe > * { min-width: 0; }
