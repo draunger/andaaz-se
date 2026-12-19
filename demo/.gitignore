@@ -1,0 +1,8 @@
+# Private: the user's own voice + cloned narration. Never commit.
+voice/
+# Large / generated
+.venv-tts/
+node_modules/
+build/
+footage/
+*.mp4

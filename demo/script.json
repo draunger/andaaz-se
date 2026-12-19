@@ -1,0 +1,16 @@
+[
+  {"id": "01_hook", "scene": "Title card, then Home page",
+   "text": "Every family has a recipe that was never written down. My Nani doesn't measure. She says thoda sa ghee, ek katori suji, and itni cheeni, while her hands do the rest. When I tried to cook it alone, it never tasted the same. So I built Andaaz Se."},
+  {"id": "02_what", "scene": "Home page: hero, name picker",
+   "text": "Andaaz Se turns a grandmother's cooking video or voice note, in Hindi or Hinglish, into a recipe that a first-timer can actually follow. And it is honest about what it does not know."},
+  {"id": "03_upload", "scene": "Pick Nani, upload, Processing tab",
+   "text": "I pick whose recipe this is, and upload the recording. It goes straight into a private Amazon S3 bucket. Amazon Transcribe listens in Hindi and writes down every word with its timestamp. Then an AI agent, built with Strands Agents on Amazon Bedrock, writes the recipe."},
+  {"id": "04_recipe", "scene": "Recipe tab: thread cards, badges, tap 0:08",
+   "text": "Here is the result. Every step is a thread: what she said, the moment she said it, and the written step. Each line is marked. She said it, we estimated, or watch her. Ek katori becomes about one hundred and fifty grams, from a fixed conversion table, not an AI guess. And when Nani says itni cheeni, this much sugar, we don't invent a number. We mark it watch her, and one tap jumps the recording to that exact second."},
+  {"id": "05_cook", "scene": "Ask Nani box, Cook mode, Keep and pass it on, My recipes",
+   "text": "Whatever the recording could not tell us becomes a question to ask Nani next time. Cook mode shows one big step at a time, and keeps the screen awake. Keep and pass it on sends the recipe to the family WhatsApp group, and My recipes remembers every recipe on this device, with no login."},
+  {"id": "06_arch", "scene": "Architecture diagram, AWS console",
+   "text": "Under the hood, it is fully serverless on AWS. API Gateway and Lambda create a recipe and a short-lived upload pass. S3 events flow through EventBridge to start Amazon Transcribe. When the transcript is ready, another EventBridge rule wakes the recipe agent. The agent runs DeepSeek V three point two on Amazon Bedrock, and calls three Python tools: a transcript zoom, a desi measure converter, and a gesture finder. Pydantic forces its answer into a strict recipe schema, DynamoDB tracks every status, and the website runs on AWS Amplify."},
+  {"id": "07_close", "scene": "Recipe page, title card",
+   "text": "Everything scales to zero, so an idle app costs almost nothing, and family videos stay private and are deleted after seven days. Some recipes aren't written. They're remembered. Andaaz Se makes sure they are never lost."}
+]

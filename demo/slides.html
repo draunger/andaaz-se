@@ -1,0 +1,120 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#f3ece1; --paper:#f8f3ea; --strip:#ede3d4; --ink:#2b1d14; --ink2:#4a3a2e; --muted:#7d6b5c;
+          --line:#e0d3bf; --accent:#8a3f22; --gold:#d9a43a; }
+  * { box-sizing: border-box; }
+  body { margin:0; width:1440px; height:900px; background:var(--bg); color:var(--ink);
+         font-family:"Source Sans 3", system-ui, sans-serif; overflow:hidden; }
+  .slide { display:none; width:1440px; height:900px; padding:80px 110px; position:relative; }
+  .on { display:flex; flex-direction:column; justify-content:center; }
+  .eyebrow { font-size:16px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--accent);
+             display:flex; align-items:center; gap:10px; }
+  .eyebrow::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--gold); }
+  h1 { font-family:Fraunces, Georgia, serif; font-weight:600; font-size:104px; line-height:1; letter-spacing:-.035em; margin:24px 0; }
+  h1 em { color:var(--accent); display:block; }
+  .sub { font-size:28px; color:var(--ink2); max-width:900px; }
+  .logo { position:absolute; top:60px; left:110px; display:flex; align-items:center; gap:14px; font-weight:700; font-size:20px; }
+  .logo span { width:48px; height:48px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center;
+               font-family:Fraunces, serif; font-size:24px; }
+  .tag { position:absolute; bottom:56px; left:110px; right:110px; display:flex; justify-content:space-between; color:var(--muted); font-size:18px;
+         border-top:1px solid var(--line); padding-top:18px; }
+
+  /* Architecture */
+  #arch { padding:56px 70px; justify-content:flex-start; }
+  #arch h2 { font-family:Fraunces, serif; font-weight:600; font-size:48px; margin:14px 0 30px; letter-spacing:-.02em; }
+  .row { display:flex; align-items:center; gap:14px; margin-bottom:22px; }
+  .box { background:var(--paper); border:1.5px solid var(--line); border-radius:8px; padding:14px 16px; min-width:150px;
+         box-shadow:0 14px 30px -22px rgba(60,35,15,.5); }
+  .box b { display:block; font-size:19px; }
+  .box small { color:var(--muted); font-size:15px; line-height:1.3; display:block; margin-top:3px; }
+  .box.aws { border-top:4px solid var(--gold); }
+  .box.ai { border-top:4px solid var(--accent); background:#f6e9dd; }
+  .arrow { color:var(--accent); font-size:28px; font-weight:700; flex-shrink:0; }
+  .lane { font-size:13px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); width:110px; flex-shrink:0; }
+  .tools { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .tools span { background:#fff; border:1px solid #dcbfa8; border-radius:4px; padding:3px 8px; font-size:13px; font-weight:600; color:var(--accent); }
+  .status { display:flex; gap:8px; align-items:center; font-size:15px; font-weight:700; letter-spacing:.06em; color:var(--ink2); }
+  .status i { font-style:normal; color:var(--gold); }
+  .foot { margin-top:auto; display:flex; gap:28px; color:var(--ink2); font-size:17px; border-top:1px solid var(--line); padding-top:16px; }
+  .foot b { color:var(--accent); }
+</style>
+</head>
+<body>
+
+<section class="slide" id="title">
+  <div class="logo"><span>a.</span> andaaz se</div>
+  <span class="eyebrow">Winter Hacks · Bharat Builds with AWS</span>
+  <h1>Some recipes aren't written.<em>They're remembered.</em></h1>
+  <p class="sub">Andaaz Se turns a grandmother's Hindi cooking video into a recipe a first-timer can follow, and is honest about what's a guess.</p>
+  <div class="tag"><span>Amazon S3 · Transcribe · Lambda · EventBridge · Bedrock (Strands Agents) · DynamoDB · Amplify</span><span>Made for Nani</span></div>
+</section>
+
+<section class="slide" id="arch">
+  <span class="eyebrow">Under the hood</span>
+  <h2>Fully serverless, event-driven, on AWS</h2>
+
+  <div class="row">
+    <span class="lane">Upload</span>
+    <div class="box aws"><b>AWS Amplify</b><small>React site<br/>HTTPS + CDN</small></div>
+    <span class="arrow">→</span>
+    <div class="box aws"><b>API Gateway</b><small>HTTP API<br/>throttled</small></div>
+    <span class="arrow">→</span>
+    <div class="box aws"><b>Lambda</b><small>create_upload:<br/>record + 5-min pass</small></div>
+    <span class="arrow">→</span>
+    <div class="box aws"><b>Amazon S3</b><small>private, encrypted<br/>auto-delete in 7 days</small></div>
+  </div>
+
+  <div class="row">
+    <span class="lane">Listen</span>
+    <div class="box aws"><b>EventBridge</b><small>"Object Created"<br/>in uploads/</small></div>
+    <span class="arrow">→</span>
+    <div class="box aws"><b>Lambda</b><small>start_transcription</small></div>
+    <span class="arrow">→</span>
+    <div class="box aws"><b>Amazon Transcribe</b><small>Hindi (hi-IN)<br/>word timestamps + confidence</small></div>
+  </div>
+
+  <div class="row">
+    <span class="lane">Write</span>
+    <div class="box aws"><b>EventBridge</b><small>"Transcribe Job<br/>State Change"</small></div>
+    <span class="arrow">→</span>
+    <div class="box ai" style="min-width:520px">
+      <b>Lambda: Strands Agents → Amazon Bedrock (DeepSeek V3.2)</b>
+      <small>Agent loop with tools, answer forced into a Pydantic recipe schema</small>
+      <div class="tools"><span>get_transcript_window</span><span>lookup_desi_measure</span><span>find_gesture_moments</span></div>
+    </div>
+    <span class="arrow">→</span>
+    <div class="box aws"><b>DynamoDB</b><small>recipe + status</small></div>
+  </div>
+
+  <div class="row">
+    <span class="lane">Track</span>
+    <div class="status">UPLOADING <i>→</i> TRANSCRIBING <i>→</i> THINKING <i>→</i> DONE / FAILED</div>
+    <span style="margin-left:auto;color:var(--muted);font-size:16px">Browser polls GET /recipes/{id} every 3 s</span>
+  </div>
+
+  <div class="foot">
+    <span><b>Least privilege</b> IAM role per Lambda</span>
+    <span><b>Idempotent</b> job name = recipeId, conditional writes</span>
+    <span><b>Scales to zero</b> pay per use</span>
+    <span><b>Infrastructure as code</b> AWS SAM</span>
+  </div>
+</section>
+
+<section class="slide" id="close">
+  <div class="logo"><span>a.</span> andaaz se</div>
+  <span class="eyebrow">Keep &amp; pass it on</span>
+  <h1>Words and hands,<em>kept together.</em></h1>
+  <p class="sub">main.d3pn2q0030pivq.amplifyapp.com</p>
+  <div class="tag"><span>github.com/draunger/andaaz-se</span><span>Your family recipes stay yours.</span></div>
+</section>
+
+<script>
+  const id = new URLSearchParams(location.search).get("s") || "title";
+  document.getElementById(id).classList.add("on");
+</script>
+</body>
+</html>
