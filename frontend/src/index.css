@@ -296,3 +296,11 @@ button.timeline:hover span { text-decoration: underline; }
   .print-only { display: block; position: absolute; inset: 0; padding: 24px; font-family: var(--sans); color: #000; }
   .print-only h1 { font-family: var(--serif); }
 }
+
+/* ---------------- My recipes ---------------- */
+.my-list { list-style: none; padding: 0; margin: 28px 0 18px; display: grid; gap: 10px; }
+.my-list li { display: flex; gap: 10px; align-items: stretch; }
+.my-list .action-card { flex: 1; }
+.forget { color: var(--muted); font-size: 13px; padding: 0 10px; border-radius: 6px; }
+.forget:hover { color: #b3261e; background: var(--strip); }
+.empty { text-align: center; padding: 28px; margin: 24px 0; }

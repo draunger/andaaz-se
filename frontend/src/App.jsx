@@ -7,6 +7,8 @@ import Processing from "./components/Processing";
 import RecipeView from "./components/RecipeView";
 import CookMode from "./components/CookMode";
 import KeepPass from "./components/KeepPass";
+import MyRecipes from "./components/MyRecipes";
+import { forgetRecipe, loadRecipes, rememberRecipe } from "./myRecipes";
 
 // The recipe ID and the cook's name live in the URL (?r=r_abc&by=Dadi):
 // a refresh keeps your place, and a shared link opens as "Dadi's recipe".
@@ -23,6 +25,7 @@ const TABS = [
   { key: "recipe", label: "Recipe", needs: "done" },
   { key: "cook", label: "Cook mode", needs: "done" },
   { key: "keep", label: "Keep & pass it on", needs: "done" },
+  { key: "mine", label: "My recipes" },
 ];
 
 export default function App() {
@@ -30,11 +33,18 @@ export default function App() {
   const wantedTab = useRef(["recipe", "cook", "keep"].includes(tab) ? tab : "recipe"); // ?v=cook deep link
   const [recipeId, setRecipeId] = useState(initialId);
   const [name, setName] = useState(initialName);
-  const [view, setView] = useState(initialId ? "processing" : "home");
+  const [view, setView] = useState(initialId ? "processing" : tab === "mine" ? "mine" : "home");
   const [uploadPct, setUploadPct] = useState(null); // null = not uploading
   const [uploadError, setUploadError] = useState(null);
   const { data, error } = useRecipe(recipeId);
   const done = data?.status === "DONE";
+  const [myRecipes, setMyRecipes] = useState(loadRecipes);
+
+  // Remember every recipe this person uploads or opens, and keep its title/status fresh.
+  useEffect(() => {
+    if (!recipeId || !data) return;
+    setMyRecipes(rememberRecipe(recipeId, { name, status: data.status, title: data.recipe?.title }));
+  }, [recipeId, data, name]);
 
   // When the recipe finishes while you're watching progress, show it.
   useEffect(() => {
@@ -63,6 +73,7 @@ export default function App() {
       const { recipeId, upload } = await createRecipe(file); // 1. tracking slip + pass
       await uploadFile(upload, file, setUploadPct);          // 2. file -> S3 directly
       writeUrl(recipeId, name);                              // 3. remember it in the URL
+      setMyRecipes(rememberRecipe(recipeId, { name }));      //    and in "My recipes"
       setRecipeId(recipeId);
       setView("processing");
     } catch (e) {
@@ -72,8 +83,9 @@ export default function App() {
     }
   }
 
-  function openRecipe(id) {
-    writeUrl(id, name);
+  function openRecipe(id, byName = name) {
+    setName(byName);
+    writeUrl(id, byName);
     setRecipeId(id);
     setView("processing"); // flips to "recipe" as soon as data arrives
   }
@@ -120,6 +132,10 @@ export default function App() {
         {view === "recipe" && done && <RecipeView {...shared} onCook={() => setView("cook")} />}
         {view === "cook" && done && <CookMode {...shared} onExit={() => setView("recipe")} />}
         {view === "keep" && done && <KeepPass {...shared} />}
+        {view === "mine" && (
+          <MyRecipes recipes={myRecipes} onOpen={openRecipe} onHome={() => setView("home")}
+                     onForget={(id) => setMyRecipes(forgetRecipe(id))} />
+        )}
       </div>
 
       <footer className="footer">
